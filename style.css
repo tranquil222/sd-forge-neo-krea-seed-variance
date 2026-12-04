@@ -1,0 +1,69 @@
+/* Scoped to this extension; no Forge-wide layout or input overrides. */
+.krea-range-bridge { display: none !important; }
+.krea-noise-range {
+    --krea-start: 0%;
+    --krea-stop: 25%;
+    color: var(--body-text-color);
+    padding: 4px 0;
+}
+.krea-range-heading, .krea-range-readouts, .krea-range-scale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.krea-range-heading { flex-wrap: wrap; font-weight: 600; }
+.krea-range-readouts { gap: 8px; font-weight: 400; color: inherit; font-variant-numeric: tabular-nums; }
+.krea-range-readouts > span { white-space: nowrap; }
+.krea-range-help, .krea-range-scale {
+    color: var(--body-text-color-subdued);
+    font-size: var(--text-sm, 13px);
+}
+.krea-range-help { margin-top: 6px; }
+.krea-range-track { position: relative; height: 32px; margin: 6px 10px 0; }
+.krea-range-rail { position: absolute; inset: 14px 0 auto; height: 4px; background: var(--border-color-primary, #64748b); border-radius: 2px; }
+.krea-range-fill { position: absolute; left: var(--krea-start); right: calc(100% - var(--krea-stop)); height: 100%; background: var(--slider-color, #3b82f6); border-radius: inherit; }
+.krea-range-track input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: absolute;
+    inset: 0 -10px;
+    width: calc(100% + 20px);
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+    outline: none;
+}
+.krea-range-track input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+.krea-range-track input[type="range"]::-moz-range-track { height: 4px; background: transparent; }
+.krea-range-track input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border: 2px solid var(--slider-color, #3b82f6);
+    border-radius: 50%;
+    background: var(--input-background-fill, #fff);
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+.krea-range-track input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--slider-color, #3b82f6);
+    border-radius: 50%;
+    background: var(--input-background-fill, #fff);
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+.krea-range-track input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--body-text-color); outline-offset: 3px; }
+.krea-range-track input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--body-text-color); outline-offset: 3px; }
+.krea-range-scale { margin: 0 10px; }
+.krea-range-error:empty { display: none; }
+.krea-range-error { margin-top: 6px; color: var(--error-text-color, #ef4444); }
+@media (max-width: 480px) {
+    .krea-range-readouts { justify-content: flex-start; }
+}

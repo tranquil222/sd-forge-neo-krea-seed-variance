@@ -1,5 +1,6 @@
 """UI recipes only: generation/PNG/queue values remain the existing controls."""
 from krea_sve_core import DEFAULTS
+from krea_sve_timing import active_noise_range
 
 CUSTOM = "Custom / current settings"
 # Never include enabled, either seed control, or logging in a recipe.
@@ -51,22 +52,11 @@ def preset_values(name):
 
 
 def matching_preset(values):
-    for name, recipe in PRESETS.items():
-        for key, expected in recipe["values"].items():
-            actual = values.get(key)
-            # Infotext/API restores may supply numeric strings.
-            if isinstance(expected, (int, float)):
-                try:
-                    same = abs(float(actual)-expected) < 1e-9
-                except (TypeError, ValueError):
-                    same = False
-            else:
-                same = actual == expected
-            if not same:
-                break
-        else:
-            return name
-    return CUSTOM
+    match = _matching_axis(values, {name: recipe["values"] for name, recipe in PRESETS.items()})
+    if match != CUSTOM:
+        return match
+    mode, intensity = matching_mode(values), matching_intensity(values)
+    return f"{mode} / {intensity}" if CUSTOM not in (mode, intensity) else CUSTOM
 
 
 def preset_description(name):
@@ -79,3 +69,101 @@ def preset_description(name):
         f"after {values['switch_percent']:g}% progress")
     return (recipe["description"] + f"  \n**{values['auto_strength_factor']:g}× auto strength · "
             f"{values['randomize_percent']:g}% {values['granularity']} · {window}**")
+
+
+# Keep the original recipes above intact for old PNG labels and integrations,
+# including retired Chaos recipes. They are not the selectable UI catalog.
+# The UI axes own disjoint controls: changing either cannot reset the other.
+MODE_KEYS = ("window", "switch_percent", "distribution", "granularity", "protect_from", "protect_percent")
+INTENSITY_KEYS = ("auto_strength_factor", "randomize_percent", "strength")
+MODES = {
+    name: {key: PRESETS[legacy]["values"][key] for key in MODE_KEYS}
+    for name, legacy in (
+        ("Continuous variation", "Medium"), ("Early exploration", "Early exploration"),
+        ("Late variation", "Late variation"), ("Protect prompt opening", "Protect prompt opening"),
+        ("Standard variation", "Original defaults"),
+    )
+}
+MODE_DESCRIPTIONS = {
+    "Continuous variation": "Adds whole-token variation throughout sampling.",
+    "Early exploration": "Adds whole-token variation early, then restores clean conditioning.",
+    "Late variation": "Leaves early conditioning unchanged, then adds variation to individual features later.",
+    "Protect prompt opening": "Adds continuous whole-token variation, leaving the first 40% of encoded tokens unchanged.",
+    "Standard variation": "Adds uniform noise to individual features early, then restores clean conditioning.",
+}
+INTENSITIES = {
+    name: {key: PRESETS[name]["values"][key] for key in INTENSITY_KEYS}
+    for name in ("Light", "Light+", "Medium", "Medium+", "Heavy", "Heavy+")
+}
+MODE_CHOICES = (CUSTOM, *MODES)
+INTENSITY_CHOICES = (CUSTOM, *INTENSITIES)
+
+
+def mode_values(name):
+    # Accept the previous helper name without exposing development terminology.
+    if name == "Original behavior":
+        name = "Standard variation"
+    return dict(MODES[name]) if name in MODES else None
+
+
+def intensity_values(name):
+    return dict(INTENSITIES[name]) if name in INTENSITIES else None
+
+
+def combined_values(mode, intensity):
+    pattern, level = mode_values(mode), intensity_values(intensity)
+    return pattern | level if pattern is not None and level is not None else None
+
+
+def _matching_axis(values, recipes):
+    for name, recipe in recipes.items():
+        if "window" in recipe:
+            try:
+                if not all(abs(a - b) < 1e-9 for a, b in zip(active_noise_range(values), active_noise_range(recipe))):
+                    continue
+            except (TypeError, ValueError):
+                continue
+        for key, expected in recipe.items():
+            if key in ("window", "switch_percent"):
+                continue  # Match effective timing, including an explicit range.
+            actual = values.get(key)
+            if isinstance(expected, (int, float)):
+                try:
+                    same = abs(float(actual) - expected) < 1e-9
+                except (TypeError, ValueError):
+                    same = False
+            else:
+                same = actual == expected
+            if not same:
+                break
+        else:
+            return name
+    return CUSTOM
+
+
+def matching_mode(values):
+    return _matching_axis(values, MODES)
+
+
+def matching_intensity(values):
+    return _matching_axis(values, INTENSITIES)
+
+
+def settings_description(values):
+    mode, intensity = matching_mode(values), matching_intensity(values)
+    explanation = MODE_DESCRIPTIONS.get(mode, "Custom timing, noise method or token protection.")
+    if intensity in ("Heavy", "Heavy+"):
+        explanation += " Higher intensity can reduce prompt adherence."
+    elif intensity in ("Chaos", "Chaos+"):
+        explanation += " Experimental intensity: major prompt drift and artifacts are possible."
+    try:
+        start, stop = active_noise_range(values)
+        window = f"{start:g}–{stop:g}% progress"
+    except (TypeError, ValueError) as exc:
+        return str(exc)
+    selection = "features" if values.get("granularity") == "values" else "tokens"
+    strength = (f"{values.get('auto_strength_factor')}× auto strength"
+                if float(values.get("auto_strength_factor", 0)) > 0 else
+                f"{values.get('strength')} manual strength")
+    return (explanation + f"  \n**{strength} · "
+            f"{values.get('randomize_percent')}% {selection} · {window}**")

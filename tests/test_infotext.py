@@ -62,9 +62,13 @@ class InfotextTests(unittest.TestCase):
         script = adapter.KreaSeedVariance()
         selected = validate_options(dict(DEFAULTS, enabled=True, log=False, seed_mode="Random per image",
                                          distribution="gaussian", granularity="tokens", protect_percent=20,
-                                         window="All", auto_strength_factor=.65, switch_percent=45))
+                                         window="All", auto_strength_factor=.65, switch_percent=45,
+                                         fade_enabled=True, fade_start=35, fade_end=85,
+                                         fade_remaining=30, stabilization=55,
+                                         layer_enabled=True, layer_shallow=.8, layer_middle=1.25, layer_deep=1.1))
         with patch.object(adapter.secrets, "randbits", side_effect=[101, 102, 103, 2**64-1]):
-            script.process(p, *(selected[k] for k in KEYS))
+            script.process(p, *(selected[k] for k in KEYS),
+                           *adapter.standalone.DEFAULT_VALUES.values(), "20.125:60.75")
         with gr.Blocks(analytics_enabled=False):
             controls = script.ui(False)
         for batch in (0, 1):
@@ -82,12 +86,23 @@ class InfotextTests(unittest.TestCase):
                 self.assertEqual(parsed["Krea SVE seed"], str([101, 102, 103, 2**64-1][batch*2+i]))
                 restored = [parser["_parse_info"](component, fn, parsed)["value"]
                             for component, fn in script.infotext_fields]
+                self.assertEqual(restored[-1], "20.125:60.75")
                 actual = validate_options(dict(zip(KEYS, restored)))
                 expected = dict(selected, seed=parsed["Krea SVE seed"], seed_mode="Fixed")
                 self.assertEqual(actual, expected)
         # Result/gallery replay uses the global index, not the current batch.
         text = formatter["create_infotext"](p, p.all_prompts, p.all_seeds, [0]*4, index=0)
         self.assertEqual(parser["parse_generation_parameters"](text)["Krea SVE seed"], "101")
+        # The independent panel must replay without switching noise back on.
+        own = adapter.standalone.DEFAULT_VALUES | dict(standalone_enabled=True, standalone_shallow=1.4,
+            standalone_protect_from="end", standalone_protect_percent=25)
+        script.process(p, *(DEFAULTS[k] for k in KEYS), *(own[k] for k in adapter.standalone.KEYS))
+        script.process_before_every_sampling(p, c=conditioning(tensor(), tensor()))
+        text = formatter["create_infotext"](p, p.all_prompts[:2], p.seeds, [0, 0], index=0)
+        parsed = parser["parse_generation_parameters"](text)
+        restored = [parser["_parse_info"](component, fn, parsed)["value"] for component, fn in script.infotext_fields]
+        self.assertIs(restored[KEYS.index("enabled")], False)
+        self.assertEqual(dict(zip(adapter.standalone.KEYS, restored[len(KEYS):])), own)
 
 
 if __name__ == "__main__": unittest.main()

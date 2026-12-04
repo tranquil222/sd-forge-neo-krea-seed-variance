@@ -14,7 +14,7 @@ Sigma Neo also restores Full's **Begin applying at (% of steps)** setting.
 
 You still need the same model, LoRAs/weights, sampler, scheduler and other generation
 settings. Screenshots or recompressed images may not include the metadata. Disable
-the original generic Seed Variance Enhancer when using the Krea port, and don't
+Forge's separate Seed Variance Enhancer panel when using the Krea extension, and don't
 enable old Sigma Simple/Full alongside Neo.
 
 The Krea extension is an unofficial Forge Neo port of

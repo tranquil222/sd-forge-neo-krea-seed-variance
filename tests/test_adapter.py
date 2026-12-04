@@ -60,10 +60,10 @@ class AdapterTests(unittest.TestCase):
     def test_real_gradio_panel_and_callback_registration(self):
         with gr.Blocks() as ui:
             controls = self.script.ui(False)
-        self.assertEqual(len(controls), len(KEYS))
-        self.assertEqual([c.elem_id for c in controls], ["krea_sve_txt2img_"+k for k in KEYS])
-        self.assertEqual([c.value for c in controls], list(DEFAULTS.values()))
-        self.assertEqual(len(self.script.infotext_fields), len(KEYS))
+        self.assertEqual(len(controls), len(KEYS)+len(adapter.standalone.KEYS)+1)
+        self.assertEqual([c.elem_id for c in controls[:len(KEYS)]], ["krea_sve_txt2img_"+k for k in KEYS])
+        self.assertEqual([c.value for c in controls], list(DEFAULTS.values())+list(adapter.standalone.DEFAULT_VALUES.values())+[""])
+        self.assertEqual(len(self.script.infotext_fields), len(controls))
         self.assertEqual(callbacks, [adapter.on_cfg])
         self.assertFalse(self.script.show(True))
         self.assertEqual(self.script.title(), TITLE)
@@ -142,7 +142,7 @@ class AdapterTests(unittest.TestCase):
         state = self.start(p, conditioning(tensor()))
         self.assertFalse(state.active)
         self.assertTrue(p.extra_generation_params["SVE Enable"])
-        self.assertIn("original Seed Variance", p.extra_generation_params["Krea SVE status"])
+        self.assertIn("separate Seed Variance", p.extra_generation_params["Krea SVE status"])
 
     def test_wrong_model_refiner_and_layout_report_explicit_skip(self):
         for fault in ("model", "refiner", "layout"):
